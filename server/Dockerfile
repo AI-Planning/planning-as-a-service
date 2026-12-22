@@ -15,7 +15,13 @@ RUN planutils install -f -y delfi
 # RUN planutils install -f -y forbiditerative-topk
 
 # numeric planning
-RUN printf "#!/bin/bash\napptainer build enhsp.sif docker://enricos83/enhsp:latest\n" > "$(python3 -c "import planutils,os;print(os.path.dirname(planutils.__file__))")/packages/enhsp/install" && planutils install -f -y enhsp
+# ENHSP: library.sylabs.io is gone, so install from Docker Hub. That image only
+# sets CMD (no ENTRYPOINT), so the run script must call java explicitly.
+# Drop once aiplanning/planutils includes AI-Planning/planutils#160.
+RUN P="$(python3 -c 'import planutils,os;print(os.path.dirname(planutils.__file__))')/packages/enhsp" && \
+    printf '#!/bin/bash\napptainer pull enhsp.sif docker://enricos83/enhsp:latest\n' > "$P/install" && \
+    printf '#!/bin/bash\napptainer exec -e $(dirname $0)/enhsp.sif /java-runtime/bin/java -jar /enhsp-dist/enhsp.jar "$@"\n' > "$P/run" && \
+    planutils install -f -y enhsp
 
 # PDDL3 support
 RUN planutils install -f -y optic
