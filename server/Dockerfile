@@ -15,7 +15,7 @@ RUN planutils install -f -y delfi
 # RUN planutils install -f -y forbiditerative-topk
 
 # numeric planning
-RUN planutils install -f -y enhsp
+RUN printf "#!/bin/bash\napptainer build enhsp.sif docker://enricos83/enhsp:latest\n" > "$(python3 -c "import planutils,os;print(os.path.dirname(planutils.__file__))")/packages/enhsp/install" && planutils install -f -y enhsp
 
 # PDDL3 support
 RUN planutils install -f -y optic
