@@ -8,7 +8,8 @@ CREATE TABLE meta_basic (
     outcome VARCHAR(16) NULL COMMENT 'set by celery-queue/analytics.py',
     INDEX idx_meta_basic_task_id (task_id),
     INDEX idx_meta_basic_started_at (started_at),
-    INDEX idx_meta_basic_package_started_at (package, started_at)
+    INDEX idx_meta_basic_package_started_at (package, started_at),
+    INDEX idx_meta_basic_package_outcome (package, outcome, started_at)  -- /stats all-time totals
 );
 
 CREATE TABLE meta_advanced (
