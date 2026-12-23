@@ -15,6 +15,11 @@ services:
       context: ./api
       dockerfile: Dockerfile
     restart: always
+    environment:
+      # Usage dashboard (/stats): reads meta_basic, login shared with Flower
+      - MYSQL_USER=${MYSQL_USER:-user}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD:-password}
+      - STATS_BASIC_AUTH=${FLOWER_USERNAME:-username}:${FLOWER_PASSWORD:-password}
     ports:
      - "5001:5001"
     depends_on:

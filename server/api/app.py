@@ -42,6 +42,10 @@ app.config.from_object("config")
 # Secret key for flashing messages back
 app.secret_key = app.config['SECRET_KEY']
 
+# Usage dashboard (/stats), see stats.py
+from stats import stats_bp
+app.register_blueprint(stats_bp)
+
 # For API limit checking
 block_dict={}
 LIMITER_SECONDS= app.config['LIMITER_SECONDS']
