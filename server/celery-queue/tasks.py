@@ -6,6 +6,7 @@ import requests
 import subprocess
 import json
 import glob
+import datetime
 import time
 from db import MetaDB
 from functools import wraps
@@ -39,15 +40,26 @@ def track_celery(method):
     """
     @wraps(method)
     def measure_task(*args, **kwargs):
+        # args[0] is the celery task object (self), args[1] the package name
+        task_id = args[0].request.id
+        package = args[1] if len(args) > 1 else kwargs.get('package')
+        started_at = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
         start_time_of_task = time.time()
-        result,arguments = method(*args, **kwargs)
-        end_time_of_task = time.time()
-        end_time_of_task - start_time_of_task
-        duration=(end_time_of_task - start_time_of_task)
-        # Update the meta_data table, args[0] is the celery task object(self)
-        meta_db.add_meta_basic(args[0].request.id,"tasks.run.package",duration)
-        meta_db.add_meta_advanced(args[0].request.id,bytes(json.dumps(result), 'utf-8'))
-        return result,arguments
+        try:
+            result, arguments, run_meta = method(*args, **kwargs)
+        except Exception:
+            # Record unexpected failures too, then let celery mark the task as failed
+            try:
+                meta_db.add_meta_basic(task_id, "tasks.run.package", time.time() - start_time_of_task,
+                                       started_at, package, "error")
+            except Exception:
+                pass
+            raise
+        duration = time.time() - start_time_of_task
+        meta_db.add_meta_basic(task_id, "tasks.run.package", duration,
+                               started_at, package, run_meta["status"])
+        meta_db.add_meta_advanced(task_id, bytes(json.dumps(result), 'utf-8'))
+        return result, arguments
 
     return measure_task
 
@@ -143,6 +155,10 @@ def run_package(self, package: str, arguments:dict, call:str, output_file:dict,*
         # Remove the files in temfolder when task is finished
         shutil.rmtree(tmpfolder)
         result={"stdout":res.stdout, "stderr":res.stderr, "call":call, "output":output,"output_type":output_file["type"]}
-        return result,arguments
+        # 124 is the exit code of `timeout` when TIME_LIMIT is hit. Whether a plan was
+        # found is inferred later from the stored result JSON (meta_advanced).
+        status = "timeout" if res.returncode == 124 else "ok"
+        return result, arguments, {"status": status}
     except SoftTimeLimitExceeded as e:
-        return {"stdout":"Request Time Out", "stderr":"", "call":call, "output":{},"output_type":output_file["type"]},arguments
+        return ({"stdout":"Request Time Out", "stderr":"", "call":call, "output":{},"output_type":output_file["type"]},
+                arguments, {"status": "timeout"})

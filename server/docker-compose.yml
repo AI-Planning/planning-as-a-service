@@ -15,6 +15,11 @@ services:
       context: ./api
       dockerfile: Dockerfile
     restart: always
+    environment:
+      # Usage dashboard (/stats): reads meta_basic, login shared with Flower
+      - MYSQL_USER=${MYSQL_USER:-user}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD:-password}
+      - STATS_BASIC_AUTH=${FLOWER_USERNAME:-username}:${FLOWER_PASSWORD:-password}
     ports:
      - "5001:5001"
     depends_on:
@@ -48,6 +53,8 @@ services:
       - CELERY_RESULT_EXPIRE=${CELERY_RESULT_EXPIRE:-86400}
     entrypoint: celery
     command: -A tasks worker --loglevel=info
+    ulimits:
+      core: 0
     restart: always
     deploy:
       mode: replicated
@@ -66,7 +73,14 @@ services:
     ports:
      - "5555:5555"
     entrypoint: celery
-    command:  -A tasks --broker=redis://redis:6379/0 flower --port=5555 --basic_auth=${FLOWER_USERNAME:-username}:${FLOWER_PASSWORD:-password} --max_tasks=${FLOWER_MONITOR_MAX_TASKS:-10000}
+    command: -A tasks --broker=redis://redis:6379/0 flower --port=5555 --max_tasks=${FLOWER_MONITOR_MAX_TASKS:-10000} --persistent=True --db=/data/flower.db --state_save_interval=60000
+    environment:
+      # Read by Flower (FLOWER_ prefix); keeps credentials out of the process list
+      - FLOWER_BASIC_AUTH=${FLOWER_USERNAME:-username}:${FLOWER_PASSWORD:-password}
+    volumes:
+      # Flower state (tasks, stats) survives restarts
+      - /media/data/flower:/data
+    restart: always
     depends_on:
       - redis
 
